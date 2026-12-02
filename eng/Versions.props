@@ -81,6 +81,10 @@
     <MicrosoftBclAsyncInterfacesVersion>6.0.0</MicrosoftBclAsyncInterfacesVersion>
     <MicrosoftDiagnosticsTracingTraceEventVersion>3.0.7</MicrosoftDiagnosticsTracingTraceEventVersion>
   </PropertyGroup>
+  <PropertyGroup Label="Cross-TFM Dependabot Pins">
+    <!-- Pkcs is pinned for all TFMs and is updated with System.Security.Cryptography.Xml, which requires at least the same Pkcs version. -->
+    <SystemSecurityCryptographyPkcsVersion>$(SystemSecurityCryptographyPkcs100Version)</SystemSecurityCryptographyPkcsVersion>
+  </PropertyGroup>
   <PropertyGroup Label=".NET 8 Dependent" Condition=" '$(TargetFramework)' == 'net8.0' ">
     <MicrosoftAspNetCoreAuthenticationJwtBearerVersion>$(MicrosoftAspNetCoreApp80Version)</MicrosoftAspNetCoreAuthenticationJwtBearerVersion>
     <MicrosoftAspNetCoreAuthenticationNegotiateVersion>$(MicrosoftAspNetCoreAuthenticationNegotiate80Version)</MicrosoftAspNetCoreAuthenticationNegotiateVersion>
