@@ -2,10 +2,10 @@
   <!-- Import references updated by Dependabot. -->
 
   <PropertyGroup>
-    <AzureCoreVersion>1.62.0</AzureCoreVersion>
+    <AzureCoreVersion>1.65.0</AzureCoreVersion>
     <AzureIdentityVersion>1.21.0</AzureIdentityVersion>
-    <AzureStorageBlobsVersion>12.29.2</AzureStorageBlobsVersion>
-    <AzureStorageQueuesVersion>12.27.1</AzureStorageQueuesVersion>
+    <AzureStorageBlobsVersion>12.30.2</AzureStorageBlobsVersion>
+    <AzureStorageQueuesVersion>12.28.2</AzureStorageQueuesVersion>
     <MicrosoftIdentityWebVersion>4.16.1</MicrosoftIdentityWebVersion>
     <MicrosoftOpenApiReadersVersion>1.6.31</MicrosoftOpenApiReadersVersion>
     <SystemPrivateUriVersion>4.3.2</SystemPrivateUriVersion>
