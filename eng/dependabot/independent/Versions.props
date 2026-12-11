@@ -2,21 +2,20 @@
   <!-- Import references updated by Dependabot. -->
 
   <PropertyGroup>
-    <AzureCoreVersion>1.62.0</AzureCoreVersion>
+    <AzureCoreVersion>1.65.0</AzureCoreVersion>
     <AzureIdentityVersion>1.21.0</AzureIdentityVersion>
-    <AzureStorageBlobsVersion>12.29.2</AzureStorageBlobsVersion>
-    <AzureStorageQueuesVersion>12.27.1</AzureStorageQueuesVersion>
+    <AzureStorageBlobsVersion>12.30.2</AzureStorageBlobsVersion>
+    <AzureStorageQueuesVersion>12.28.2</AzureStorageQueuesVersion>
     <MicrosoftIdentityWebVersion>4.16.1</MicrosoftIdentityWebVersion>
     <MicrosoftOpenApiVersion>2.7.5</MicrosoftOpenApiVersion>
     <SystemPrivateUriVersion>4.3.2</SystemPrivateUriVersion>
-    <SystemSecurityCryptographyPkcsVersion>10.0.13</SystemSecurityCryptographyPkcsVersion>
     <SystemSecurityPrincipalWindowsVersion>5.0.0</SystemSecurityPrincipalWindowsVersion>
 
     <!-- Third-party references -->
     <NewtonsoftJsonVersion>13.0.4</NewtonsoftJsonVersion>
-    <NJsonSchemaVersion>11.6.1</NJsonSchemaVersion>
-    <AwsSdkS3Version>4.0.25.3</AwsSdkS3Version>
-    <AwsSdkSecurityTokenVersion>4.0.7.8</AwsSdkSecurityTokenVersion>
+    <NJsonSchemaVersion>11.6.2</NJsonSchemaVersion>
+    <AwsSdkS3Version>4.0.104.12</AwsSdkS3Version>
+    <AwsSdkSecurityTokenVersion>4.0.101.11</AwsSdkSecurityTokenVersion>
 
     <!--
       Moq version & constants derived from Moq.
