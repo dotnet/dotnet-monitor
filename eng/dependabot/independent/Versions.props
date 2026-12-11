@@ -7,7 +7,7 @@
     <AzureStorageBlobsVersion>12.29.2</AzureStorageBlobsVersion>
     <AzureStorageQueuesVersion>12.27.1</AzureStorageQueuesVersion>
     <MicrosoftIdentityWebVersion>4.16.1</MicrosoftIdentityWebVersion>
-    <MicrosoftOpenApiVersion>2.7.5</MicrosoftOpenApiVersion>
+    <MicrosoftOpenApiVersion>3.11.1</MicrosoftOpenApiVersion>
     <SystemPrivateUriVersion>4.3.2</SystemPrivateUriVersion>
     <SystemSecurityCryptographyPkcsVersion>10.0.13</SystemSecurityCryptographyPkcsVersion>
     <SystemSecurityPrincipalWindowsVersion>5.0.0</SystemSecurityPrincipalWindowsVersion>
