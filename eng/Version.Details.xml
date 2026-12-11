@@ -22,25 +22,25 @@
       <Uri>https://dev.azure.com/dnceng/internal/_git/dotnet-dotnet</Uri>
       <Sha>a8dd0577c5c13f43a2f57fe33b4ff11b90f6371e</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.DotNet.Arcade.Sdk" Version="10.0.0-beta.26507.3">
+    <Dependency Name="Microsoft.DotNet.Arcade.Sdk" Version="10.0.0-beta.26611.6">
       <Uri>https://github.com/dotnet/arcade</Uri>
-      <Sha>de95c649eb89e5e93a245d6fa7bcee345a4f8f30</Sha>
+      <Sha>5adbff1ee92e2ae88bf28cf9c80527c7f6769799</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.DotNet.Build.Tasks.Archives" Version="10.0.0-beta.26507.3">
+    <Dependency Name="Microsoft.DotNet.Build.Tasks.Archives" Version="10.0.0-beta.26611.6">
       <Uri>https://github.com/dotnet/arcade</Uri>
-      <Sha>de95c649eb89e5e93a245d6fa7bcee345a4f8f30</Sha>
+      <Sha>5adbff1ee92e2ae88bf28cf9c80527c7f6769799</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.DotNet.CodeAnalysis" Version="10.0.0-beta.26507.3">
+    <Dependency Name="Microsoft.DotNet.CodeAnalysis" Version="10.0.0-beta.26611.6">
       <Uri>https://github.com/dotnet/arcade</Uri>
-      <Sha>de95c649eb89e5e93a245d6fa7bcee345a4f8f30</Sha>
+      <Sha>5adbff1ee92e2ae88bf28cf9c80527c7f6769799</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.DotNet.Helix.Sdk" Version="10.0.0-beta.26507.3">
+    <Dependency Name="Microsoft.DotNet.Helix.Sdk" Version="10.0.0-beta.26611.6">
       <Uri>https://github.com/dotnet/arcade</Uri>
-      <Sha>de95c649eb89e5e93a245d6fa7bcee345a4f8f30</Sha>
+      <Sha>5adbff1ee92e2ae88bf28cf9c80527c7f6769799</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.DotNet.XUnitExtensions" Version="10.0.0-beta.26507.3">
+    <Dependency Name="Microsoft.DotNet.XUnitExtensions" Version="10.0.0-beta.26611.6">
       <Uri>https://github.com/dotnet/arcade</Uri>
-      <Sha>de95c649eb89e5e93a245d6fa7bcee345a4f8f30</Sha>
+      <Sha>5adbff1ee92e2ae88bf28cf9c80527c7f6769799</Sha>
     </Dependency>
     <Dependency Name="Microsoft.FileFormats" Version="1.1.761001">
       <Uri>https://github.com/dotnet/diagnostics</Uri>
