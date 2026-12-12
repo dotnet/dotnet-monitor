@@ -15,6 +15,8 @@
     <MicrosoftNETCoreApp80Version>8.0.34</MicrosoftNETCoreApp80Version>
     <!-- Swashbuckle.AspNetCore -->
     <SwashbuckleAspNetCore80Version>10.2.3</SwashbuckleAspNetCore80Version>
+    <!-- System.Security.Cryptography.Pkcs -->
+    <SystemSecurityCryptographyPkcs80Version>8.0.2</SystemSecurityCryptographyPkcs80Version>
     <!-- System.Security.Cryptography.Xml -->
     <SystemSecurityCryptographyXml80Version>8.0.5</SystemSecurityCryptographyXml80Version>
     <!-- System.Text.Json -->
