@@ -1,6 +1,8 @@
 <Project>
   <!-- Import references updated by Dependabot. -->
   <PropertyGroup>
+    <!-- Microsoft.AspNetCore.Authentication.JwtBearer -->
+    <MicrosoftAspNetCoreAuthenticationJwtBearer100Version>10.0.16</MicrosoftAspNetCoreAuthenticationJwtBearer100Version>
     <!-- Microsoft.AspNetCore.Authentication.Negotiate -->
     <MicrosoftAspNetCoreAuthenticationNegotiate100Version>10.0.16</MicrosoftAspNetCoreAuthenticationNegotiate100Version>
     <!-- Microsoft.Extensions.Configuration.Abstractions -->
