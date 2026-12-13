@@ -14,7 +14,7 @@
     <!-- Microsoft.NETCore.App -->
     <MicrosoftNETCoreApp90Version>9.0.23</MicrosoftNETCoreApp90Version>
     <!-- Swashbuckle.AspNetCore -->
-    <SwashbuckleAspNetCore90Version>10.2.3</SwashbuckleAspNetCore90Version>
+    <SwashbuckleAspNetCore90Version>10.3.1</SwashbuckleAspNetCore90Version>
     <!-- System.Security.Cryptography.Pkcs -->
     <SystemSecurityCryptographyPkcs90Version>9.0.23</SystemSecurityCryptographyPkcs90Version>
     <!-- System.Security.Cryptography.Xml -->
