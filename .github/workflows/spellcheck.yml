@@ -17,7 +17,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: streetsidesoftware/cspell-action@6f3c77c1406bc930f944ba97e9801a22e42caf58
+      - uses: streetsidesoftware/cspell-action@6775881c37fa4d293f36b318316d59d03c839b39
         name: Documentation spellcheck
         if: ${{ !cancelled() }}
         with:
@@ -25,7 +25,7 @@ jobs:
             inline: error
             incremental_files_only: true
 
-      - uses: streetsidesoftware/cspell-action@6f3c77c1406bc930f944ba97e9801a22e42caf58
+      - uses: streetsidesoftware/cspell-action@6775881c37fa4d293f36b318316d59d03c839b39
         name: Resx spellcheck
         if: ${{ !cancelled() }}
         with:
@@ -33,7 +33,7 @@ jobs:
             inline: error
             incremental_files_only: true
 
-      - uses: streetsidesoftware/cspell-action@6f3c77c1406bc930f944ba97e9801a22e42caf58
+      - uses: streetsidesoftware/cspell-action@6775881c37fa4d293f36b318316d59d03c839b39
         name: Source code spellcheck
         if: ${{ !cancelled() }}
         with:
