@@ -86,9 +86,11 @@ updates:
     groups:
       runtime-dependencies:
         patterns:
+          - "Microsoft.AspNetCore.Authentication.JwtBearer"
           - "Microsoft.AspNetCore.Authentication.Negotiate"
           - "Microsoft.Extensions.*"
           - "Microsoft.NETCore.DotNetHost"
+          - "System.Security.Cryptography.Pkcs"
           - "System.Security.Cryptography.Xml"
           - "System.Text.Json"
 #@ end
