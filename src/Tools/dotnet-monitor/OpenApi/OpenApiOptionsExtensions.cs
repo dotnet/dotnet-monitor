@@ -43,7 +43,7 @@ namespace Microsoft.Diagnostics.Tools.Monitor.OpenApi
                 {
                     schema.Type = JsonSchemaType.String | JsonSchemaType.Null;
                     schema.Format = "time-span";
-                    schema.Example = JsonValue.Create("00:00:30");
+                    schema.Examples = [JsonValue.Create("00:00:30")];
                     schema.Pattern = null;
                 }
                 return Task.CompletedTask;
