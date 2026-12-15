@@ -51,6 +51,13 @@ updates:
         - "version-update:semver-major"
         - "version-update:semver-minor"
 #@ end
+#@ if branch.majorVersion == "10":
+      #! Microsoft.AspNetCore.OpenApi 10.x requires Microsoft.OpenApi 2.x; 3.x requires ASP.NET Core 11.
+      #! Remove this restriction when the branch moves to .NET 11.
+      - dependency-name: "Microsoft.OpenApi"
+        update-types:
+        - "version-update:semver-major"
+#@ end
       - dependency-name: "Moq"
     commit-message:
       prefix: #@ commit_prefix
