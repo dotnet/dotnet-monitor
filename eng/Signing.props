@@ -1,5 +1,6 @@
 <Project>
   <ItemGroup>
+    <FileSignInfo Include="Apache.Arrow.dll" CertificateName="3PartySHA2" />
     <FileSignInfo Include="AWSSDK.Core.dll" CertificateName="3PartySHA2" />
     <FileSignInfo Include="AWSSDK.S3.dll" CertificateName="3PartySHA2" />
     <FileSignInfo Include="AWSSDK.SecurityToken.dll" CertificateName="3PartySHA2" />
