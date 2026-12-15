@@ -14,6 +14,9 @@ updates:
   - dependency-name: Microsoft.Extensions.*
     update-types:
     - version-update:semver-major
+  - dependency-name: Microsoft.OpenApi
+    update-types:
+    - version-update:semver-major
   - dependency-name: Moq
   commit-message:
     prefix: '[main] '
@@ -107,6 +110,9 @@ updates:
   target-branch: release/10.0
   ignore:
   - dependency-name: Microsoft.Extensions.*
+    update-types:
+    - version-update:semver-major
+  - dependency-name: Microsoft.OpenApi
     update-types:
     - version-update:semver-major
   - dependency-name: Moq
