@@ -4,13 +4,13 @@
       <Uri>https://dev.azure.com/dnceng/internal/_git/dotnet-dotnet</Uri>
       <Sha>b0f34d51fccc69fd334253924abd8d6853fad7aa</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.Diagnostics.Monitoring" Version="11.0.0-preview.26615.2">
+    <Dependency Name="Microsoft.Diagnostics.Monitoring" Version="11.0.0-preview.26617.2">
       <Uri>https://github.com/dotnet/diagnostics</Uri>
-      <Sha>ecaed4ff7a88a3864709aee3b1eda3f34c4b9723</Sha>
+      <Sha>d71e96cbb1c908f8a71398e6c068c7a0a1b097f5</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.Diagnostics.Monitoring.EventPipe" Version="11.0.0-preview.26615.2">
+    <Dependency Name="Microsoft.Diagnostics.Monitoring.EventPipe" Version="11.0.0-preview.26617.2">
       <Uri>https://github.com/dotnet/diagnostics</Uri>
-      <Sha>ecaed4ff7a88a3864709aee3b1eda3f34c4b9723</Sha>
+      <Sha>d71e96cbb1c908f8a71398e6c068c7a0a1b097f5</Sha>
     </Dependency>
     <Dependency Name="System.CommandLine" Version="2.0.0">
       <Uri>https://dev.azure.com/dnceng/internal/_git/dotnet-dotnet</Uri>
@@ -42,9 +42,9 @@
       <Uri>https://github.com/dotnet/arcade</Uri>
       <Sha>24d9b26db1959c31226bf8958137363599a66131</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.FileFormats" Version="1.1.761502">
+    <Dependency Name="Microsoft.FileFormats" Version="1.1.761702">
       <Uri>https://github.com/dotnet/diagnostics</Uri>
-      <Sha>ecaed4ff7a88a3864709aee3b1eda3f34c4b9723</Sha>
+      <Sha>d71e96cbb1c908f8a71398e6c068c7a0a1b097f5</Sha>
     </Dependency>
     <Dependency Name="Microsoft.NETCore.App.Runtime.win-x64" Version="10.0.0">
       <Uri>https://dev.azure.com/dnceng/internal/_git/dotnet-dotnet</Uri>
