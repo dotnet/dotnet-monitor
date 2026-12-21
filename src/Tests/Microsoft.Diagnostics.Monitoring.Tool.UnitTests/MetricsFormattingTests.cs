@@ -203,6 +203,124 @@ namespace Microsoft.Diagnostics.Monitoring.Tool.UnitTests
             Assert.Equal(FormattableString.Invariant($"{metricName}{metricTags} {payload.Value} {new DateTimeOffset(payload.Timestamp).ToUnixTimeMilliseconds()}"), lines[2]);
         }
 
+        [Fact]
+        public async Task HistogramFormat_Test_MultipleTagSets()
+        {
+            CounterMetadata counterInfo = new CounterMetadata(MeterName, InstrumentName, meterTags: null, instrumentTags: null, scopeHash: null);
+
+            List<ICounterPayload> payload = new()
+            {
+                new AggregatePercentilePayload(counterInfo, "DisplayName", string.Empty, "route=/a",
+                    new Quantile[] { new Quantile(0.5, Value1) }, Timestamp),
+                new AggregatePercentilePayload(counterInfo, "DisplayName", string.Empty, "route=/b",
+                    new Quantile[] { new Quantile(0.5, Value2) }, Timestamp),
+            };
+
+            using MemoryStream stream = await GetMetrics(payload);
+            List<string> lines = ReadStream(stream);
+
+            string metricName = $"{MeterName.ToLowerInvariant()}_{InstrumentName}";
+
+            // One family header, then one series per tag set.
+            Assert.Equal(4, lines.Count);
+            Assert.Equal(FormattableString.Invariant($"# HELP {metricName}{payload[0].Unit} {payload[0].DisplayName}"), lines[0]);
+            Assert.Equal(FormattableString.Invariant($"# TYPE {metricName} summary"), lines[1]);
+            Assert.Contains(FormattableString.Invariant($"{metricName}{{route=\"/a\", quantile=\"0.5\"}} {Value1}"), lines);
+            Assert.Contains(FormattableString.Invariant($"{metricName}{{route=\"/b\", quantile=\"0.5\"}} {Value2}"), lines);
+        }
+
+        [Fact]
+        public async Task HistogramFormat_Test_MultipleTagSets_KeepsLatestPerTagSet()
+        {
+            CounterMetadata counterInfo = new CounterMetadata(MeterName, InstrumentName, meterTags: null, instrumentTags: null, scopeHash: null);
+
+            List<ICounterPayload> payload = new()
+            {
+                new AggregatePercentilePayload(counterInfo, "DisplayName", string.Empty, "route=/a",
+                    new Quantile[] { new Quantile(0.5, Value1) }, Timestamp),
+                new AggregatePercentilePayload(counterInfo, "DisplayName", string.Empty, "route=/b",
+                    new Quantile[] { new Quantile(0.5, Value2) }, Timestamp),
+                new AggregatePercentilePayload(counterInfo, "DisplayName", string.Empty, "route=/a",
+                    new Quantile[] { new Quantile(0.5, Value3) }, Timestamp),
+            };
+
+            using MemoryStream stream = await GetMetrics(payload);
+            List<string> lines = ReadStream(stream);
+
+            string metricName = $"{MeterName.ToLowerInvariant()}_{InstrumentName}";
+
+            // A newer histogram for a tag set replaces the older one for the same tag set only.
+            Assert.Equal(4, lines.Count);
+            Assert.Equal(FormattableString.Invariant($"# TYPE {metricName} summary"), lines[1]);
+            Assert.Contains(FormattableString.Invariant($"{metricName}{{route=\"/a\", quantile=\"0.5\"}} {Value3}"), lines);
+            Assert.Contains(FormattableString.Invariant($"{metricName}{{route=\"/b\", quantile=\"0.5\"}} {Value2}"), lines);
+        }
+
+        [Fact]
+        public async Task CounterFormat_Test_MultipleTagSets()
+        {
+            CounterMetadata counterInfo = new CounterMetadata(MeterName, InstrumentName, meterTags: null, instrumentTags: null, scopeHash: null);
+
+            ICounterPayload payload1 = new RatePayload(counterInfo, "DisplayName", "", "shard=0", Value1, IntervalSeconds, Timestamp);
+            ICounterPayload payload2 = new RatePayload(counterInfo, "DisplayName", "", "shard=1", Value2, IntervalSeconds, Timestamp);
+
+            // MetricCount is 1, so each tag set must keep its own entry.
+            MemoryStream stream = await GetMetrics(new() { payload1, payload2 });
+
+            List<string> lines = ReadStream(stream);
+
+            string metricName = $"{MeterName.ToLowerInvariant()}_{payload1.CounterMetadata.CounterName}";
+            long timestamp = new DateTimeOffset(Timestamp).ToUnixTimeMilliseconds();
+
+            Assert.Equal(4, lines.Count);
+            Assert.Equal($"# HELP {metricName}{payload1.Unit} {payload1.DisplayName}", lines[0]);
+            Assert.Equal($"# TYPE {metricName} gauge", lines[1]);
+            Assert.Contains($"{metricName}{{shard=\"0\"}} {payload1.Value} {timestamp}", lines);
+            Assert.Contains($"{metricName}{{shard=\"1\"}} {payload2.Value} {timestamp}", lines);
+        }
+
+        [Fact]
+        public async Task MetricFamilies_Test_TagSetsAreWrittenTogether()
+        {
+            CounterMetadata counterInfoA = new CounterMetadata(MeterName, "InstrumentA", meterTags: null, instrumentTags: null, scopeHash: null);
+            CounterMetadata counterInfoB = new CounterMetadata(MeterName, "InstrumentB", meterTags: null, instrumentTags: null, scopeHash: null);
+
+            // Interleave the instruments: the output must still have one HELP/TYPE per family,
+            // with all series of a family directly after its TYPE line.
+            List<ICounterPayload> payload = new()
+            {
+                new GaugePayload(counterInfoA, "DisplayName", "", "tag=x", Value1, Timestamp),
+                new GaugePayload(counterInfoB, "DisplayName", "", null, Value2, Timestamp),
+                new GaugePayload(counterInfoA, "DisplayName", "", "tag=y", Value3, Timestamp),
+            };
+
+            using MemoryStream stream = await GetMetrics(payload);
+            List<string> lines = ReadStream(stream);
+
+            string metricNameA = $"{MeterName.ToLowerInvariant()}_InstrumentA";
+            string metricNameB = $"{MeterName.ToLowerInvariant()}_InstrumentB";
+            long timestamp = new DateTimeOffset(Timestamp).ToUnixTimeMilliseconds();
+
+            Assert.Equal(7, lines.Count);
+            Assert.Equal(2, lines.FindAll(line => line.StartsWith("# HELP ", StringComparison.Ordinal)).Count);
+
+            int typeA = lines.IndexOf($"# TYPE {metricNameA} gauge");
+            Assert.True(typeA > 0);
+            string[] expectedA =
+            {
+                $"{metricNameA}{{tag=\"x\"}} {Value1} {timestamp}",
+                $"{metricNameA}{{tag=\"y\"}} {Value3} {timestamp}",
+            };
+            string[] actualA = { lines[typeA + 1], lines[typeA + 2] };
+            Array.Sort(expectedA, StringComparer.Ordinal);
+            Array.Sort(actualA, StringComparer.Ordinal);
+            Assert.Equal(expectedA, actualA);
+
+            int typeB = lines.IndexOf($"# TYPE {metricNameB} gauge");
+            Assert.True(typeB > 0);
+            Assert.Equal($"{metricNameB} {Value2} {timestamp}", lines[typeB + 1]);
+        }
+
         private async Task<MemoryStream> GetMetrics(List<ICounterPayload> payloads)
         {
             IMetricsStore metricsStore = new MetricsStore(_logger, MetricCount);
