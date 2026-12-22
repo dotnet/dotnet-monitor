@@ -13,9 +13,13 @@ namespace Microsoft.Diagnostics.Monitoring.WebApi
 
         public MetricsStoreService(
             ILogger<MetricsStoreService> logger,
-            IOptions<MetricsOptions> options)
+            IOptions<MetricsOptions> options,
+            IOptionsMonitor<GlobalCounterOptions> counterOptions)
         {
-            MetricsStore = new MetricsStore(logger, options.Value.MetricCount.GetValueOrDefault(MetricsOptionsDefaults.MetricCount));
+            MetricsStore = new MetricsStore(
+                logger,
+                options.Value.MetricCount.GetValueOrDefault(MetricsOptionsDefaults.MetricCount),
+                () => counterOptions.CurrentValue);
         }
 
         public void Dispose()
