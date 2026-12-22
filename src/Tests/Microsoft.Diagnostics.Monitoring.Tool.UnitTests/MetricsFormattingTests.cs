@@ -321,9 +321,121 @@ namespace Microsoft.Diagnostics.Monitoring.Tool.UnitTests
             Assert.Equal($"{metricNameB} {Value2} {timestamp}", lines[typeB + 1]);
         }
 
-        private async Task<MemoryStream> GetMetrics(List<ICounterPayload> payloads)
+        [Fact]
+        public async Task EndedTagSet_Test_IsRemoved()
         {
-            IMetricsStore metricsStore = new MetricsStore(_logger, MetricCount);
+            CounterMetadata counterInfo = new CounterMetadata(MeterName, InstrumentName, meterTags: null, instrumentTags: null, scopeHash: null);
+
+            // room=b stops reporting after the first interval. The runtime then publishes an event without a value for it.
+            List<ICounterPayload> payload = new()
+            {
+                new GaugePayload(counterInfo, "DisplayName", "", "room=a", Value1, GetTimestamp(interval: 0)),
+                new GaugePayload(counterInfo, "DisplayName", "", "room=b", Value2, GetTimestamp(interval: 0)),
+                new GaugePayload(counterInfo, "DisplayName", "", "room=a", Value1, GetTimestamp(interval: 1)),
+                new CounterEndedPayload(counterInfo, GetTimestamp(interval: 1)),
+            };
+
+            string metricName = $"{MeterName.ToLowerInvariant()}_{InstrumentName}";
+            string endedSeries = $"{metricName}{{room=\"b\"}} {Value2} {new DateTimeOffset(GetTimestamp(interval: 0)).ToUnixTimeMilliseconds()}";
+
+            // The last value stays for MetricCount intervals, so that it can still be scraped.
+            using MemoryStream stream = await GetMetrics(payload);
+            Assert.Contains(endedSeries, ReadStream(stream));
+
+            payload.Add(new GaugePayload(counterInfo, "DisplayName", "", "room=a", Value1, GetTimestamp(interval: 2)));
+            payload.Add(new CounterEndedPayload(counterInfo, GetTimestamp(interval: 2)));
+
+            using MemoryStream laterStream = await GetMetrics(payload);
+            List<string> lines = ReadStream(laterStream);
+
+            Assert.Equal(3, lines.Count);
+            Assert.Equal($"{metricName}{{room=\"a\"}} {Value1} {new DateTimeOffset(GetTimestamp(interval: 2)).ToUnixTimeMilliseconds()}", lines[2]);
+        }
+
+        [Fact]
+        public async Task EndedInstrument_Test_IsRemoved()
+        {
+            CounterMetadata counterInfo = new CounterMetadata(MeterName, InstrumentName, meterTags: null, instrumentTags: null, scopeHash: null);
+
+            using MemoryStream stream = await GetMetrics(new()
+            {
+                new GaugePayload(counterInfo, "DisplayName", "", null, Value1, GetTimestamp(interval: 0)),
+                new CounterEndedPayload(counterInfo, GetTimestamp(interval: 1)),
+                new CounterEndedPayload(counterInfo, GetTimestamp(interval: 2)),
+            });
+
+            Assert.Empty(ReadStream(stream));
+        }
+
+        [Fact]
+        public async Task IdleHistogramTagSet_Test_IsRemoved()
+        {
+            CounterMetadata counterInfo = new CounterMetadata(MeterName, InstrumentName, meterTags: null, instrumentTags: null, scopeHash: null);
+
+            AggregatePercentilePayload CreatePayload(string tags, int interval, params Quantile[] quantiles) =>
+                new AggregatePercentilePayload(counterInfo, "DisplayName", string.Empty, tags, quantiles, GetTimestamp(interval));
+
+            // A histogram tag set without new measurements is published without quantiles.
+            using MemoryStream stream = await GetMetrics(new()
+            {
+                CreatePayload("route=/a", interval: 0, new Quantile(0.5, Value1)),
+                CreatePayload("route=/b", interval: 0, new Quantile(0.5, Value2)),
+                CreatePayload("route=/a", interval: 1, new Quantile(0.5, Value1)),
+                CreatePayload("route=/b", interval: 1),
+                CreatePayload("route=/a", interval: 2, new Quantile(0.5, Value3)),
+                CreatePayload("route=/b", interval: 2),
+            });
+            List<string> lines = ReadStream(stream);
+
+            Assert.Equal(3, lines.Count);
+            Assert.Equal($"{MeterName.ToLowerInvariant()}_{InstrumentName}{{route=\"/a\", quantile=\"0.5\"}} {Value3}", lines[2]);
+        }
+
+        [Fact]
+        public async Task ProviderIntervals_Test_DoNotRemoveActiveSeries()
+        {
+            const string EventCounterProvider = "Provider";
+            CounterMetadata meterInfo = new CounterMetadata(MeterName, InstrumentName, meterTags: null, instrumentTags: null, scopeHash: null);
+
+            GlobalCounterOptions counterOptions = new()
+            {
+                IntervalSeconds = IntervalSeconds,
+                Providers = new Dictionary<string, GlobalProviderOptions>()
+                {
+                    // Longer than the global interval: applies to the event counters of the provider.
+                    { EventCounterProvider, new GlobalProviderOptions() { IntervalSeconds = 6 * IntervalSeconds } },
+                    // Shorter than the global interval: does not apply to meters.
+                    { MeterName, new GlobalProviderOptions() { IntervalSeconds = 1 } },
+                }
+            };
+
+            // Each provider is at the start of a new interval: one series has its new value, the other does not have it yet.
+            // The meter is far ahead of the event counters, which must not affect them.
+            using MemoryStream stream = await GetMetrics(new()
+            {
+                CreateEventCounterPayload(EventCounterProvider, "counter1", GetTimestamp(interval: 0)),
+                CreateEventCounterPayload(EventCounterProvider, "counter2", GetTimestamp(interval: 0)),
+                CreateEventCounterPayload(EventCounterProvider, "counter1", GetTimestamp(interval: 6)),
+                new GaugePayload(meterInfo, "DisplayName", "", "room=a", Value1, GetTimestamp(interval: 100)),
+                new GaugePayload(meterInfo, "DisplayName", "", "room=b", Value1, GetTimestamp(interval: 100)),
+                new GaugePayload(meterInfo, "DisplayName", "", "room=a", Value1, GetTimestamp(interval: 101)),
+            }, counterOptions);
+
+            List<string> series = ReadStream(stream).FindAll(line => !line.StartsWith('#'));
+
+            Assert.Equal(4, series.Count);
+        }
+
+        private DateTime GetTimestamp(int interval) => Timestamp.AddSeconds(interval * IntervalSeconds);
+
+        private static EventCounterPayload CreateEventCounterPayload(string providerName, string counterName, DateTime timestamp) =>
+            new EventCounterPayload(timestamp, providerName, counterName, "DisplayName", string.Empty, Value1, CounterType.Metric, IntervalSeconds, IntervalSeconds, string.Empty);
+
+        private async Task<MemoryStream> GetMetrics(List<ICounterPayload> payloads, GlobalCounterOptions counterOptions = null)
+        {
+            counterOptions ??= new GlobalCounterOptions() { IntervalSeconds = IntervalSeconds };
+
+            IMetricsStore metricsStore = new MetricsStore(_logger, MetricCount, () => counterOptions);
 
             foreach (var payload in payloads)
             {

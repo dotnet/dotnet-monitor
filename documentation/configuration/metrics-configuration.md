@@ -137,6 +137,8 @@ In addition to the ordinary diagnostics urls that `dotnet monitor` binds to, it 
 
 In the default configuration, `dotnet monitor` requests that the connected runtime provides updated counter values every 5 seconds and will retain 3 data points for every collected metric. When using a collection tool like Prometheus, it is recommended that you set your scrape interval to `MetricCount` * `GlobalCounter:IntervalSeconds`. In the default configuration, we recommend you scrape `dotnet monitor` for metrics every 15 seconds.
 
+If a metric, or one of its tag sets, stops reporting values, its last data points remain available for `MetricCount` more intervals. After that, `dotnet monitor` no longer returns them.
+
 You can customize the number of data points stored per metric via the following configuration:
 
 <details>

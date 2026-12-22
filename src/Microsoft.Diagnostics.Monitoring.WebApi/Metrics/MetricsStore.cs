@@ -56,18 +56,24 @@ namespace Microsoft.Diagnostics.Monitoring.WebApi
 
         private Dictionary<MetricKey, Queue<ICounterPayload>> _allMetrics = new Dictionary<MetricKey, Queue<ICounterPayload>>();
         private readonly int _maxMetricCount;
+        private readonly Func<GlobalCounterOptions> _getCounterOptions;
         private ILogger<MetricsStoreService> _logger;
+
+        // The time of the last payload of each provider, including payloads without a value. Series are aged against this
+        // and not against the current time, because payload timestamps come from the clock of the target process.
+        private readonly Dictionary<string, DateTime> _lastPayloadTimes = new(StringComparer.Ordinal);
 
         private HashSet<string> _observedErrorMessages = new();
         private HashSet<(string provider, string counter)> _observedEndedCounters = new();
 
-        public MetricsStore(ILogger<MetricsStoreService> logger, int maxMetricCount)
+        public MetricsStore(ILogger<MetricsStoreService> logger, int maxMetricCount, Func<GlobalCounterOptions> getCounterOptions)
         {
             if (maxMetricCount < 1)
             {
                 throw new ArgumentException(Strings.ErrorMessage_InvalidMetricCount);
             }
             _maxMetricCount = maxMetricCount;
+            _getCounterOptions = getCounterOptions;
             _logger = logger;
         }
 
@@ -76,7 +82,8 @@ namespace Microsoft.Diagnostics.Monitoring.WebApi
             if (metric is AggregatePercentilePayload payload && !payload.Quantiles.Any())
             {
                 // If histogram data is not generated in the monitored app, we can get Histogram events that do not contain quantiles.
-                // For now, we will ignore these events.
+                // They have no value to store, but they show that the provider is still publishing.
+                UpdateLastPayloadTime(metric);
                 return;
             }
             //Do not accept CounterEnded payloads.
@@ -86,6 +93,9 @@ namespace Microsoft.Diagnostics.Monitoring.WebApi
                 {
                     _logger.CounterEndedPayload(counterEnded.CounterMetadata.CounterName);
                 }
+                // The payload does not say which tag set ended, so the series cannot be removed here. SnapshotMetrics
+                // removes it once it has missed enough intervals.
+                UpdateLastPayloadTime(metric);
                 return;
             }
             if (metric is ErrorPayload errorPayload)
@@ -107,6 +117,8 @@ namespace Microsoft.Diagnostics.Monitoring.WebApi
 
             lock (_allMetrics)
             {
+                UpdateLastPayloadTime(metric);
+
                 var metricKey = new MetricKey(metric);
                 if (!_allMetrics.TryGetValue(metricKey, out Queue<ICounterPayload>? metrics))
                 {
@@ -132,6 +144,8 @@ namespace Microsoft.Diagnostics.Monitoring.WebApi
             Dictionary<MetricKey, Queue<ICounterPayload>>? copy = null;
             lock (_allMetrics)
             {
+                RemoveEndedSeries();
+
                 copy = new Dictionary<MetricKey, Queue<ICounterPayload>>();
                 foreach (var metricGroup in _allMetrics)
                 {
@@ -172,6 +186,43 @@ namespace Microsoft.Diagnostics.Monitoring.WebApi
                             await WriteMetricDetails(writer, metric, metricName, metricValue, metricLabels);
                         }
                     }
+                }
+            }
+        }
+
+        private void UpdateLastPayloadTime(ICounterPayload metric)
+        {
+            lock (_allMetrics)
+            {
+                _lastPayloadTimes[metric.CounterMetadata.ProviderName] = metric.Timestamp.ToUniversalTime();
+            }
+        }
+
+        /// <summary>
+        /// Removes the series that no longer receive values while their provider is still publishing.
+        /// Must be called with the lock held.
+        /// </summary>
+        private void RemoveEndedSeries()
+        {
+            GlobalCounterOptions counterOptions = _getCounterOptions();
+
+            foreach ((MetricKey key, Queue<ICounterPayload> metrics) in _allMetrics)
+            {
+                ICounterPayload newest = metrics.Last();
+                string providerName = newest.CounterMetadata.ProviderName;
+
+                // All meters are published at the global interval. Only event counters can have their own.
+                float intervalSeconds = newest.IsMeter ?
+                    counterOptions.GetIntervalSeconds() :
+                    counterOptions.GetProviderSpecificInterval(providerName);
+
+                // Keep the last value for as many intervals as we keep data points, so that a scraper that uses the
+                // recommended interval (MetricCount * IntervalSeconds) still gets it. The extra half interval absorbs jitter.
+                double maxAgeSeconds = (_maxMetricCount + 0.5) * intervalSeconds;
+
+                if ((_lastPayloadTimes[providerName] - newest.Timestamp.ToUniversalTime()).TotalSeconds > maxAgeSeconds)
+                {
+                    _allMetrics.Remove(key);
                 }
             }
         }
@@ -265,6 +316,7 @@ namespace Microsoft.Diagnostics.Monitoring.WebApi
             lock (_allMetrics)
             {
                 _allMetrics.Clear();
+                _lastPayloadTimes.Clear();
             }
         }
 
