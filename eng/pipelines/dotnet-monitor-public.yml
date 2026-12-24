@@ -70,6 +70,9 @@ extends:
               is1ESPipeline: false
               commonTemplatesFolderName: 'templates'
 
+        # Wait for Helix test jobs and report their results
+        - template: /eng/common/core-templates/job/helix-job-monitor.yml@self
+
     # Build release staging tool
     - template: /eng/pipelines/stages/preparerelease.yml@self
       parameters:

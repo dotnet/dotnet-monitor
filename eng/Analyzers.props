@@ -1,6 +1,8 @@
 <Project>
   <PropertyGroup>
     <RunAnalyzers Condition="'$(RunAnalyzers)' == ''">true</RunAnalyzers>
+    <!-- Keep the pinned analyzer package (and its rule set) when building with a newer SDK. -->
+    <_SkipUpgradeNetAnalyzersNuGetWarning>true</_SkipUpgradeNetAnalyzersNuGetWarning>
   </PropertyGroup>
   <ItemGroup Condition="'$(RunAnalyzers)' != 'false'">
     <EditorConfigFiles Include="$(MSBuildThisFileDirectory)CodeAnalysis.globalconfig" />
