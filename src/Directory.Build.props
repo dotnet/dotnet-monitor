@@ -16,6 +16,9 @@
     <DefaultRuntimeIdentifiers>$(SignOnlyRuntimeIdentifiers);$(SignAndNotarizeRuntimeIdentifiers)</DefaultRuntimeIdentifiers>
     <DisableCustomBlobStoragePublishing Condition="'$(DisableCustomBlobStoragePublishing)' == ''">false</DisableCustomBlobStoragePublishing>
     <TestRunnerTestTimeoutMinutes>25</TestRunnerTestTimeoutMinutes>
+    <!-- Arcade 10 enables NuGet package pruning, which drops the central transitive pins of newer
+         Microsoft.Extensions.* packages. Keep the package graph the same as with Arcade 8. -->
+    <RestoreEnablePackagePruning>false</RestoreEnablePackagePruning>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(TargetFramework)' == 'net462'">

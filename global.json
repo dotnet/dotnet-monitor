@@ -1,6 +1,6 @@
 {
   "tools": {
-    "dotnet": "8.0.131",
+    "dotnet": "10.0.115",
     "runtimes": {
       "aspnetcore": [
         "$(MicrosoftAspNetCoreApp80Version)"
@@ -18,7 +18,7 @@
   },
   "msbuild-sdks": {
     "Microsoft.Build.NoTargets": "3.7.0",
-    "Microsoft.DotNet.Arcade.Sdk": "8.0.0-beta.26617.1",
-    "Microsoft.DotNet.Helix.Sdk": "8.0.0-beta.26617.1"
+    "Microsoft.DotNet.Arcade.Sdk": "10.0.0-beta.26614.2",
+    "Microsoft.DotNet.Helix.Sdk": "10.0.0-beta.26614.2"
   }
 }
