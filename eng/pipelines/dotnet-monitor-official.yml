@@ -53,6 +53,9 @@ variables:
   value: DotNetCore
 - name: _TPNFile
   value: THIRD-PARTY-NOTICES.TXT
+# Provides HelixApiAccessToken to the Helix job monitor job.
+- ${{ if ne(variables['System.TeamProject'], 'public') }}:
+  - group: DotNet-HelixApi-Access
 
 extends:
   template: /eng/pipelines/templates/pipeline-template.yml@self
@@ -94,6 +97,13 @@ extends:
             jobParameters:
               testGroup: ${{ parameters.testGroup }}
               useHelix: ${{ parameters.useHelix }}
+
+        # Wait for Helix test jobs and report their results
+        - ${{ if eq(parameters.useHelix, true) }}:
+          - template: /eng/common/core-templates/job/helix-job-monitor.yml@self
+            parameters:
+              ${{ if ne(variables['System.TeamProject'], 'public') }}:
+                helixAccessToken: $(HelixApiAccessToken)
 
     - ${{ if and(ne(variables['System.TeamProject'], 'public'), notin(variables['Build.Reason'], 'PullRequest')) }}:
       - stage: Archive
