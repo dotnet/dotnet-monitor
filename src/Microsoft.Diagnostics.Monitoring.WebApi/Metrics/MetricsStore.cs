@@ -20,18 +20,25 @@ namespace Microsoft.Diagnostics.Monitoring.WebApi
     {
         private sealed class MetricKey
         {
-            private ICounterPayload _metric;
+            private readonly string _providerName;
+            private readonly string _counterName;
+            private readonly string _tags;
 
             public MetricKey(ICounterPayload metric)
             {
-                _metric = metric;
+                _providerName = metric.CounterMetadata.ProviderName;
+                _counterName = metric.CounterMetadata.CounterName;
+
+                // Each tag set is a separate Prometheus series, so it gets its own entry.
+                _tags = metric.CombineTags();
             }
 
             public override int GetHashCode()
             {
                 HashCode code = new HashCode();
-                code.Add(_metric.CounterMetadata.ProviderName);
-                code.Add(_metric.CounterMetadata.CounterName);
+                code.Add(_providerName);
+                code.Add(_counterName);
+                code.Add(_tags);
                 return code.ToHashCode();
             }
 
@@ -39,7 +46,9 @@ namespace Microsoft.Diagnostics.Monitoring.WebApi
             {
                 if (obj is MetricKey metricKey)
                 {
-                    return CompareMetrics(_metric, metricKey._metric);
+                    return string.Equals(_providerName, metricKey._providerName, StringComparison.Ordinal) &&
+                        string.Equals(_counterName, metricKey._counterName, StringComparison.Ordinal) &&
+                        string.Equals(_tags, metricKey._tags, StringComparison.Ordinal);
                 }
                 return false;
             }
@@ -47,18 +56,24 @@ namespace Microsoft.Diagnostics.Monitoring.WebApi
 
         private Dictionary<MetricKey, Queue<ICounterPayload>> _allMetrics = new Dictionary<MetricKey, Queue<ICounterPayload>>();
         private readonly int _maxMetricCount;
+        private readonly Func<GlobalCounterOptions> _getCounterOptions;
         private ILogger<MetricsStoreService> _logger;
+
+        // The time of the last payload of each provider, including payloads without a value. Series are aged against this
+        // and not against the current time, because payload timestamps come from the clock of the target process.
+        private readonly Dictionary<string, DateTime> _lastPayloadTimes = new(StringComparer.Ordinal);
 
         private HashSet<string> _observedErrorMessages = new();
         private HashSet<(string provider, string counter)> _observedEndedCounters = new();
 
-        public MetricsStore(ILogger<MetricsStoreService> logger, int maxMetricCount)
+        public MetricsStore(ILogger<MetricsStoreService> logger, int maxMetricCount, Func<GlobalCounterOptions> getCounterOptions)
         {
             if (maxMetricCount < 1)
             {
                 throw new ArgumentException(Strings.ErrorMessage_InvalidMetricCount);
             }
             _maxMetricCount = maxMetricCount;
+            _getCounterOptions = getCounterOptions;
             _logger = logger;
         }
 
@@ -67,7 +82,8 @@ namespace Microsoft.Diagnostics.Monitoring.WebApi
             if (metric is AggregatePercentilePayload payload && !payload.Quantiles.Any())
             {
                 // If histogram data is not generated in the monitored app, we can get Histogram events that do not contain quantiles.
-                // For now, we will ignore these events.
+                // They have no value to store, but they show that the provider is still publishing.
+                UpdateLastPayloadTime(metric);
                 return;
             }
             //Do not accept CounterEnded payloads.
@@ -77,6 +93,9 @@ namespace Microsoft.Diagnostics.Monitoring.WebApi
                 {
                     _logger.CounterEndedPayload(counterEnded.CounterMetadata.CounterName);
                 }
+                // The payload does not say which tag set ended, so the series cannot be removed here. SnapshotMetrics
+                // removes it once it has missed enough intervals.
+                UpdateLastPayloadTime(metric);
                 return;
             }
             if (metric is ErrorPayload errorPayload)
@@ -98,6 +117,8 @@ namespace Microsoft.Diagnostics.Monitoring.WebApi
 
             lock (_allMetrics)
             {
+                UpdateLastPayloadTime(metric);
+
                 var metricKey = new MetricKey(metric);
                 if (!_allMetrics.TryGetValue(metricKey, out Queue<ICounterPayload>? metrics))
                 {
@@ -123,6 +144,8 @@ namespace Microsoft.Diagnostics.Monitoring.WebApi
             Dictionary<MetricKey, Queue<ICounterPayload>>? copy = null;
             lock (_allMetrics)
             {
+                RemoveEndedSeries();
+
                 copy = new Dictionary<MetricKey, Queue<ICounterPayload>>();
                 foreach (var metricGroup in _allMetrics)
                 {
@@ -133,34 +156,81 @@ namespace Microsoft.Diagnostics.Monitoring.WebApi
             await using var writer = new StreamWriter(outputStream, EncodingCache.UTF8NoBOMNoThrow, bufferSize: 1024, leaveOpen: true);
             writer.NewLine = "\n";
 
-            foreach (var metricGroup in copy)
+            // The tag sets of an instrument are series of one metric family: write the family's
+            // HELP and TYPE once, followed by all of its series.
+            foreach (IGrouping<string, Queue<ICounterPayload>> metricFamily in copy.Values.GroupBy(GetMetricName, StringComparer.Ordinal))
             {
-                ICounterPayload metricInfo = metricGroup.Value.First();
-
-                string metricName = PrometheusDataModel.GetPrometheusNormalizedName(metricInfo.CounterMetadata.ProviderName, metricInfo.CounterMetadata.CounterName, metricInfo.Unit);
+                string metricName = metricFamily.Key;
+                ICounterPayload metricInfo = metricFamily.First().First();
 
                 await WriteMetricHeader(metricInfo, writer, metricName);
 
-                foreach (var metric in metricGroup.Value)
+                foreach (Queue<ICounterPayload> metricGroup in metricFamily)
                 {
-                    if (metric is AggregatePercentilePayload aggregatePayload)
+                    foreach (ICounterPayload metric in metricGroup)
                     {
-                        // Summary quantiles must appear from smallest to largest
-                        foreach (Quantile quantile in aggregatePayload.Quantiles.OrderBy(q => q.Percentage))
+                        if (metric is AggregatePercentilePayload aggregatePayload)
                         {
-                            string metricValue = PrometheusDataModel.GetPrometheusNormalizedValue(metric.Unit, quantile.Value);
-                            string metricLabels = GetMetricLabels(metric, quantile.Percentage);
+                            // Summary quantiles must appear from smallest to largest
+                            foreach (Quantile quantile in aggregatePayload.Quantiles.OrderBy(q => q.Percentage))
+                            {
+                                string metricValue = PrometheusDataModel.GetPrometheusNormalizedValue(metric.Unit, quantile.Value);
+                                string metricLabels = GetMetricLabels(metric, quantile.Percentage);
+                                await WriteMetricDetails(writer, metric, metricName, metricValue, metricLabels);
+                            }
+                        }
+                        else
+                        {
+                            string metricValue = PrometheusDataModel.GetPrometheusNormalizedValue(metric.Unit, metric.Value);
+                            string metricLabels = GetMetricLabels(metric, quantile: null);
                             await WriteMetricDetails(writer, metric, metricName, metricValue, metricLabels);
                         }
                     }
-                    else
-                    {
-                        string metricValue = PrometheusDataModel.GetPrometheusNormalizedValue(metric.Unit, metric.Value);
-                        string metricLabels = GetMetricLabels(metric, quantile: null);
-                        await WriteMetricDetails(writer, metric, metricName, metricValue, metricLabels);
-                    }
                 }
             }
+        }
+
+        private void UpdateLastPayloadTime(ICounterPayload metric)
+        {
+            lock (_allMetrics)
+            {
+                _lastPayloadTimes[metric.CounterMetadata.ProviderName] = metric.Timestamp.ToUniversalTime();
+            }
+        }
+
+        /// <summary>
+        /// Removes the series that no longer receive values while their provider is still publishing.
+        /// Must be called with the lock held.
+        /// </summary>
+        private void RemoveEndedSeries()
+        {
+            GlobalCounterOptions counterOptions = _getCounterOptions();
+
+            foreach ((MetricKey key, Queue<ICounterPayload> metrics) in _allMetrics)
+            {
+                ICounterPayload newest = metrics.Last();
+                string providerName = newest.CounterMetadata.ProviderName;
+
+                // All meters are published at the global interval. Only event counters can have their own.
+                float intervalSeconds = newest.IsMeter ?
+                    counterOptions.GetIntervalSeconds() :
+                    counterOptions.GetProviderSpecificInterval(providerName);
+
+                // Keep the last value for as many intervals as we keep data points, so that a scraper that uses the
+                // recommended interval (MetricCount * IntervalSeconds) still gets it. The extra half interval absorbs jitter.
+                double maxAgeSeconds = (_maxMetricCount + 0.5) * intervalSeconds;
+
+                if ((_lastPayloadTimes[providerName] - newest.Timestamp.ToUniversalTime()).TotalSeconds > maxAgeSeconds)
+                {
+                    _allMetrics.Remove(key);
+                }
+            }
+        }
+
+        private static string GetMetricName(Queue<ICounterPayload> metrics)
+        {
+            ICounterPayload metricInfo = metrics.Peek();
+            return PrometheusDataModel.GetPrometheusNormalizedName(metricInfo.CounterMetadata.ProviderName, metricInfo.CounterMetadata.CounterName, metricInfo.Unit);
         }
 
         private static string GetMetricLabels(ICounterPayload metric, double? quantile)
@@ -241,16 +311,12 @@ namespace Microsoft.Diagnostics.Monitoring.WebApi
             await writer.WriteLineAsync(FormattableString.Invariant($" {metricValue}{lineSuffix}"));
         }
 
-        private static bool CompareMetrics(ICounterPayload first, ICounterPayload second)
-        {
-            return string.Equals(first.CounterMetadata.CounterName, second.CounterMetadata.CounterName);
-        }
-
         public void Clear()
         {
             lock (_allMetrics)
             {
                 _allMetrics.Clear();
+                _lastPayloadTimes.Clear();
             }
         }
 
